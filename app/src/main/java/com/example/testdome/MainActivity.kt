@@ -52,20 +52,27 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.ViewModelProvider
 import com.example.testdome.SwitchState.*
 import com.example.testdome.page.A2uiDemoPage
 import com.example.testdome.page.BusStopA2uiPage
+import com.example.testdome.page.CancelExceptionLabPage
+import com.example.testdome.page.FlowPracticePage
 import com.example.testdome.page.HomePage
 import com.example.testdome.page.SecondPage
+import com.example.testdome.page.StateInLabPage
+import com.example.testdome.page.StateInLabViewModel
+import com.example.testdome.page.TextPage
 import com.example.testdome.smartMvi.AlcoholCheckRoute
 import com.example.testdome.ui.bluetooth.BluetoothTerminalScreen
 import com.example.testdome.ui.fuelgauge.FuelGaugeScreen
 import com.example.testdome.ui.theme.TestDomeTheme
+import com.example.testdome.viewModel.TextViewModel
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        savedInstanceState.putAll()
+//        savedInstanceState.putAll()
         setContent {
             TestDomeTheme {
 //                BluetoothTerminalScreen()
@@ -73,16 +80,22 @@ class MainActivity : ComponentActivity() {
 //                BusStopA2uiPage()
 //                AlcoholCheckRoute()
 //                SecondPage()
-                HomePage(
-                    onNavigateToSecond = {
-                        startActivity(Intent(this, SecondActivity::class.java))
-                    }
-                )
+//                HomePage(
+//                    onNavigateToSecond = {
+//                        startActivity(Intent(this, SecondActivity::class.java))
+//                    }
+//                )
+//                FlowPracticePage()
+//                val stateInLabViewModel = ViewModelProvider(this)[StateInLabViewModel::class.java]
+//                StateInLabPage(viewModel = stateInLabViewModel)
+
+                val testViewModel = ViewModelProvider(this)[TextViewModel::class.java]
+                TextPage(viewModel = testViewModel)
+//                CancelExceptionLabPage()
             }
         }
     }
 }
-
 
 
 @Composable
@@ -194,7 +207,8 @@ fun ShowUpdateTranstion() {
             .padding(8.dp)
             .clip(RoundedCornerShape(10.dp))
             .clickable {
-                selectedState = if (selectedState == SwitchState.OPEN) SwitchState.CLOSE else SwitchState.OPEN
+                selectedState =
+                    if (selectedState == SwitchState.OPEN) SwitchState.CLOSE else SwitchState.OPEN
             }
     ) {
         Image(
@@ -211,18 +225,24 @@ fun ShowUpdateTranstion() {
                 .align(Alignment.Center)
                 .alpha(textAlpha)
         )
-        Box(modifier = Modifier
-            .align(Alignment.BottomCenter)
-            .fillMaxWidth()
-            .height(40.dp)
-            .padding(top = selectBarPadding)
-            .background(Color(0xFF5FB878))
+        Box(
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth()
+                .height(40.dp)
+                .padding(top = selectBarPadding)
+                .background(Color(0xFF5FB878))
         ) {
-            Row(modifier = Modifier
-                .align(Alignment.Center)
-                .alpha(1 - textAlpha)
+            Row(
+                modifier = Modifier
+                    .align(Alignment.Center)
+                    .alpha(1 - textAlpha)
             ) {
-                Icon(painter = painterResource(id = R.drawable.icon_sign_in_success), contentDescription = "star", tint = Color.White)
+                Icon(
+                    painter = painterResource(id = R.drawable.icon_sign_in_success),
+                    contentDescription = "star",
+                    tint = Color.White
+                )
                 Spacer(modifier = Modifier.width(2.dp))
                 Text(
                     text = "已选择",

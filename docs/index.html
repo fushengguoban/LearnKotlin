@@ -1,0 +1,666 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>每日3分钟 Android 闪卡</title>
+
+  <!-- iOS Safari PWA 全屏桌面 App 专属配置 -->
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Android闪卡" />
+  <meta name="theme-color" content="#0F172A" />
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" href="./icon.svg" type="image/svg+xml" />
+  <link id="apple-icon" rel="apple-touch-icon" href="./icon.svg" />
+
+  <style>
+    :root {
+      --bg: #0F172A;
+      --surface: #1E293B;
+      --surface-2: #273549;
+      --text: #F8FAFC;
+      --muted: #94A3B8;
+      --accent: #38BDF8;
+      --green: #22C55E;
+      --amber: #F59E0B;
+      --red: #EF4444;
+      --border: rgba(255, 255, 255, 0.08);
+    }
+
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: 100%;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Helvetica Neue", sans-serif;
+      overscroll-behavior: none;
+    }
+
+    .app {
+      min-height: 100%;
+      max-width: 520px;
+      margin: 0 auto;
+      padding: calc(env(safe-area-inset-top, 16px) + 12px) 18px calc(env(safe-area-inset-bottom, 16px) + 18px);
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    /* 顶部栏 */
+    .header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .title-wrap h1 {
+      margin: 0;
+      font-size: 20px;
+      font-weight: 700;
+      letter-spacing: -0.3px;
+    }
+    .subtitle {
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+    .icon-btn {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 10px;
+      padding: 7px 11px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    /* 进度条卡片 */
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+    .stat-box {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px 8px;
+      text-align: center;
+    }
+    .stat-num {
+      font-size: 20px;
+      font-weight: 800;
+      color: var(--accent);
+    }
+    .stat-num.green { color: var(--green); }
+    .stat-num.amber { color: var(--amber); }
+    .stat-label {
+      font-size: 11px;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+
+    /* 分类胶囊 */
+    .chips {
+      display: flex;
+      gap: 8px;
+      overflow-x: auto;
+      padding-bottom: 2px;
+      scrollbar-width: none;
+    }
+    .chips::-webkit-scrollbar { display: none; }
+    .chip {
+      flex-shrink: 0;
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      background: var(--surface);
+      color: var(--muted);
+      border: 1px solid var(--border);
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .chip.active {
+      background: var(--accent);
+      color: #0F172A;
+      border-color: var(--accent);
+    }
+
+    /* 3D 翻转卡片容器 */
+    .card-stage {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      perspective: 1200px;
+      min-height: 360px;
+    }
+
+    .flashcard {
+      position: relative;
+      width: 100%;
+      min-height: 360px;
+      transform-style: preserve-3d;
+      transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+      cursor: pointer;
+    }
+    .flashcard.flipped {
+      transform: rotateY(180deg);
+    }
+
+    .face {
+      position: absolute;
+      inset: 0;
+      backface-visibility: hidden;
+      -webkit-backface-visibility: hidden;
+      background: linear-gradient(155deg, #1E293B 0%, #162032 100%);
+      border: 1px solid rgba(56, 189, 248, 0.22);
+      border-radius: 22px;
+      padding: 22px 20px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      box-shadow: 0 18px 40px rgba(0, 0, 0, 0.45);
+      overflow-y: auto;
+    }
+
+    .face.back {
+      transform: rotateY(180deg);
+      border-color: rgba(34, 197, 94, 0.32);
+    }
+
+    .card-meta {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .badge {
+      background: rgba(56, 189, 248, 0.15);
+      color: var(--accent);
+      padding: 4px 10px;
+      border-radius: 8px;
+      font-weight: 700;
+      font-size: 11px;
+    }
+    .badge.back-badge {
+      background: rgba(34, 197, 94, 0.15);
+      color: var(--green);
+    }
+
+    .question-text {
+      font-size: 20px;
+      font-weight: 700;
+      line-height: 1.5;
+      color: #FFFFFF;
+      margin: 20px 0;
+    }
+
+    .tap-hint {
+      text-align: center;
+      font-size: 13px;
+      color: var(--muted);
+      padding: 10px;
+      background: rgba(255, 255, 255, 0.04);
+      border-radius: 12px;
+    }
+
+    .answer-body {
+      margin: 14px 0;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .answer-text {
+      font-size: 15px;
+      line-height: 1.65;
+      color: #E2E8F0;
+      white-space: pre-line;
+    }
+    .tip-box {
+      background: rgba(245, 158, 11, 0.12);
+      border-left: 3px solid var(--amber);
+      border-radius: 8px;
+      padding: 10px 12px;
+      font-size: 13px;
+      line-height: 1.5;
+      color: #FDE68A;
+    }
+    .code-box {
+      background: #0B1120;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 12px;
+      color: #7DD3FC;
+      white-space: pre-wrap;
+      word-break: break-all;
+    }
+
+    /* 底部艾宾浩斯评分按钮 */
+    .actions {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      min-height: 62px;
+    }
+    .action-btn {
+      border: none;
+      border-radius: 14px;
+      padding: 12px 6px;
+      color: white;
+      font-weight: 700;
+      font-size: 14px;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 3px;
+      transition: transform 0.1s ease, opacity 0.15s ease;
+    }
+    .action-btn:active { transform: scale(0.96); }
+    .action-btn small { font-size: 10px; font-weight: 500; opacity: 0.9; }
+    .btn-forgot { background: linear-gradient(135deg, #DC2626, #B91C1C); }
+    .btn-fuzzy  { background: linear-gradient(135deg, #D97706, #B45309); }
+    .btn-gotit  { background: linear-gradient(135deg, #16A34A, #15803D); }
+
+    .flip-cta {
+      grid-column: 1 / -1;
+      background: linear-gradient(135deg, #0284C7, #2563EB);
+      font-size: 15px;
+    }
+
+    /* 完成态卡片 */
+    .done-card {
+      background: var(--surface);
+      border: 1px solid rgba(34, 197, 94, 0.3);
+      border-radius: 22px;
+      padding: 36px 22px;
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+    }
+    .done-emoji { font-size: 48px; }
+    .done-title { font-size: 20px; font-weight: 800; color: var(--green); }
+    .done-desc { font-size: 14px; color: var(--muted); line-height: 1.6; }
+    .primary-btn {
+      margin-top: 8px;
+      background: var(--accent);
+      color: #0F172A;
+      border: none;
+      border-radius: 12px;
+      padding: 12px 22px;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    /* 全部题库弹窗 */
+    .modal {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.72);
+      display: none;
+      align-items: flex-end;
+      justify-content: center;
+      z-index: 99;
+    }
+    .modal.open { display: flex; }
+    .sheet {
+      width: 100%;
+      max-width: 520px;
+      max-height: 82vh;
+      background: #131C2E;
+      border-radius: 22px 22px 0 0;
+      padding: 18px 16px calc(env(safe-area-inset-bottom, 16px) + 16px);
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .sheet-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .sheet-list {
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .list-item {
+      background: var(--surface);
+      border-radius: 12px;
+      padding: 12px;
+      border: 1px solid var(--border);
+    }
+    .list-q { font-size: 14px; font-weight: 700; margin-bottom: 6px; }
+    .list-a { font-size: 12px; color: var(--muted); line-height: 1.5; white-space: pre-line; }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <div class="header">
+      <div class="title-wrap">
+        <h1>每日3分钟 Android 闪卡</h1>
+        <div class="subtitle">艾宾浩斯抗遗忘 · 每天刷几张就够了</div>
+      </div>
+      <div style="display:flex; gap:6px;">
+        <button class="icon-btn" id="btnAllList">全部题库</button>
+        <button class="icon-btn" id="btnReset">重置</button>
+      </div>
+    </div>
+
+    <div class="stats">
+      <div class="stat-box">
+        <div class="stat-num amber" id="statDue">0</div>
+        <div class="stat-label">今日待复习</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-num green" id="statMastered">0</div>
+        <div class="stat-label">已掌握(≥3天)</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-num" id="statDoneToday">0</div>
+        <div class="stat-label">今日已刷</div>
+      </div>
+    </div>
+
+    <div class="chips" id="categoryChips"></div>
+
+    <div class="card-stage" id="cardStage"></div>
+
+    <div class="actions" id="actionBar"></div>
+  </div>
+
+  <!-- 全部题库速查抽屉 -->
+  <div class="modal" id="allModal">
+    <div class="sheet">
+      <div class="sheet-head">
+        <strong style="font-size:16px;">全部闪卡速查（共 <span id="totalCount">0</span> 张）</strong>
+        <button class="icon-btn" id="btnCloseModal">关闭</button>
+      </div>
+      <div class="sheet-list" id="sheetList"></div>
+    </div>
+  </div>
+
+  <script src="./cards.js"></script>
+  <script>
+    (function () {
+      const STORAGE_KEY = 'android_flashcards_progress_v1';
+      const INTERVAL_DAYS = [0, 1, 3, 7, 15, 30]; // 艾宾浩斯间隔梯度
+      const cards = window.FLASHCARDS || [];
+
+      let progress = loadProgress();
+      let activeCategory = '全部';
+      let isFlipped = false;
+      let practiceAllMode = false;
+      let sessionQueue = [];
+
+      function todayStr() {
+        const d = new Date();
+        return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
+      }
+
+      function loadProgress() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          const parsed = raw ? JSON.parse(raw) : {};
+          if (!parsed.records) parsed.records = {};
+          if (parsed.lastDate !== todayStr()) {
+            parsed.lastDate = todayStr();
+            parsed.doneToday = 0;
+          }
+          return parsed;
+        } catch {
+          return { records: {}, lastDate: todayStr(), doneToday: 0 };
+        }
+      }
+
+      function saveProgress() {
+        try { localStorage.setItem(STORAGE_KEY, JSON.stringify(progress)); } catch {}
+      }
+
+      function getRecord(id) {
+        return progress.records[id] || { level: 0, nextReviewAt: 0 };
+      }
+
+      function getFilteredCards() {
+        return activeCategory === '全部'
+          ? cards
+          : cards.filter((c) => c.category === activeCategory);
+      }
+
+      function buildQueue() {
+        const now = Date.now();
+        const pool = getFilteredCards();
+        if (practiceAllMode) {
+          sessionQueue = pool.slice();
+        } else {
+          sessionQueue = pool
+            .filter((c) => getRecord(c.id).nextReviewAt <= now)
+            .sort((a, b) => getRecord(a.id).level - getRecord(b.id).level);
+        }
+        isFlipped = false;
+      }
+
+      function renderChips() {
+        const categories = ['全部', ...Array.from(new Set(cards.map((c) => c.category)))];
+        const wrap = document.getElementById('categoryChips');
+        wrap.innerHTML = '';
+        categories.forEach((cat) => {
+          const btn = document.createElement('button');
+          btn.className = 'chip' + (cat === activeCategory ? ' active' : '');
+          btn.textContent = cat;
+          btn.onclick = () => {
+            activeCategory = cat;
+            practiceAllMode = false;
+            buildQueue();
+            renderAll();
+          };
+          wrap.appendChild(btn);
+        });
+      }
+
+      function renderStats() {
+        const now = Date.now();
+        const pool = getFilteredCards();
+        const dueCount = pool.filter((c) => getRecord(c.id).nextReviewAt <= now).length;
+        const masteredCount = pool.filter((c) => getRecord(c.id).level >= 2).length;
+
+        document.getElementById('statDue').textContent = dueCount;
+        document.getElementById('statMastered').textContent = `${masteredCount}/${pool.length}`;
+        document.getElementById('statDoneToday').textContent = progress.doneToday || 0;
+      }
+
+      function renderCardAndActions() {
+        const stage = document.getElementById('cardStage');
+        const bar = document.getElementById('actionBar');
+
+        if (sessionQueue.length === 0) {
+          stage.innerHTML = `
+            <div class="done-card">
+              <div class="done-emoji">🎉</div>
+              <div class="done-title">今天任务已全部清空！</div>
+              <div class="done-desc">
+                大脑已经完成今天的提取强化，睡一觉会自动写入长期记忆。<br/>
+                明天再来花 2 分钟即可！
+              </div>
+              <button class="primary-btn" id="btnPracticeMore">自由复习全部卡片</button>
+            </div>
+          `;
+          bar.innerHTML = '';
+          document.getElementById('btnPracticeMore').onclick = () => {
+            practiceAllMode = true;
+            buildQueue();
+            renderAll();
+          };
+          return;
+        }
+
+        const current = sessionQueue[0];
+        const rec = getRecord(current.id);
+        const levelLabel = rec.level === 0 ? '新卡片' : `记忆 Lv.${rec.level}`;
+
+        stage.innerHTML = `
+          <div class="flashcard ${isFlipped ? 'flipped' : ''}" id="flashcardEl">
+            <div class="face front">
+              <div class="card-meta">
+                <span class="badge">${current.category}</span>
+                <span>剩余 ${sessionQueue.length} 张 · ${levelLabel}</span>
+              </div>
+              <div class="question-text">${escapeHtml(current.question)}</div>
+              <div class="tap-hint">👆 先在脑子里默答 3 秒，再轻点卡片翻看答案</div>
+            </div>
+            <div class="face back">
+              <div class="card-meta">
+                <span class="badge back-badge">大白话答案</span>
+                <span>${current.category}</span>
+              </div>
+              <div class="answer-body">
+                <div class="answer-text">${escapeHtml(current.answer)}</div>
+                ${current.tip ? `<div class="tip-box">💡 ${escapeHtml(current.tip)}</div>` : ''}
+                ${current.code ? `<div class="code-box">${escapeHtml(current.code)}</div>` : ''}
+              </div>
+              <div style="font-size:11px; color:var(--muted); text-align:center;">
+                根据刚才的回忆情况，点击下方按钮安排下次复习
+              </div>
+            </div>
+          </div>
+        `;
+
+        document.getElementById('flashcardEl').onclick = () => {
+          isFlipped = !isFlipped;
+          renderCardAndActions();
+        };
+
+        if (!isFlipped) {
+          bar.innerHTML = `
+            <button class="action-btn flip-cta" id="btnFlip">查看答案</button>
+          `;
+          document.getElementById('btnFlip').onclick = () => {
+            isFlipped = true;
+            renderCardAndActions();
+          };
+        } else {
+          const nextDays = INTERVAL_DAYS[Math.min(rec.level + 1, INTERVAL_DAYS.length - 1)] || 1;
+          bar.innerHTML = `
+            <button class="action-btn btn-forgot" id="btnForgot">
+              忘了<small>待会再考</small>
+            </button>
+            <button class="action-btn btn-fuzzy" id="btnFuzzy">
+              模糊<small>明天再考</small>
+            </button>
+            <button class="action-btn btn-gotit" id="btnGotit">
+              稳了<small>${nextDays}天后再考</small>
+            </button>
+          `;
+          document.getElementById('btnForgot').onclick = () => rateCard(current, 'forgot');
+          document.getElementById('btnFuzzy').onclick = () => rateCard(current, 'fuzzy');
+          document.getElementById('btnGotit').onclick = () => rateCard(current, 'gotit');
+        }
+      }
+
+      function rateCard(card, rating) {
+        const rec = getRecord(card.id);
+        const DAY_MS = 24 * 60 * 60 * 1000;
+        const now = Date.now();
+
+        sessionQueue.shift();
+
+        if (rating === 'forgot') {
+          progress.records[card.id] = { level: 0, nextReviewAt: now };
+          // 插回当前队列后面（第 2 位），让你 1 分钟后再考一次加深印象！
+          const insertIdx = Math.min(2, sessionQueue.length);
+          sessionQueue.splice(insertIdx, 0, card);
+        } else if (rating === 'fuzzy') {
+          progress.records[card.id] = { level: 1, nextReviewAt: now + 1 * DAY_MS };
+          progress.doneToday = (progress.doneToday || 0) + 1;
+        } else {
+          const newLevel = Math.min(rec.level + 1, INTERVAL_DAYS.length - 1);
+          const days = Math.max(1, INTERVAL_DAYS[newLevel]);
+          progress.records[card.id] = { level: newLevel, nextReviewAt: now + days * DAY_MS };
+          progress.doneToday = (progress.doneToday || 0) + 1;
+        }
+
+        isFlipped = false;
+        saveProgress();
+        renderStats();
+        renderCardAndActions();
+      }
+
+      function escapeHtml(str) {
+        return String(str)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;');
+      }
+
+      function renderAll() {
+        renderChips();
+        renderStats();
+        renderCardAndActions();
+      }
+
+      // 全部题库弹窗
+      document.getElementById('btnAllList').onclick = () => {
+        document.getElementById('totalCount').textContent = cards.length;
+        const listEl = document.getElementById('sheetList');
+        listEl.innerHTML = cards.map((c, idx) => `
+          <div class="list-item">
+            <div class="list-q">${idx + 1}. [${c.category}] ${escapeHtml(c.question)}</div>
+            <div class="list-a">${escapeHtml(c.answer)}</div>
+          </div>
+        `).join('');
+        document.getElementById('allModal').classList.add('open');
+      };
+
+      document.getElementById('btnCloseModal').onclick = () => {
+        document.getElementById('allModal').classList.remove('open');
+      };
+
+      document.getElementById('btnReset').onclick = () => {
+        if (confirm('确定重置所有复习进度，重新开始全部卡片吗？')) {
+          progress = { records: {}, lastDate: todayStr(), doneToday: 0 };
+          practiceAllMode = false;
+          saveProgress();
+          buildQueue();
+          renderAll();
+        }
+      };
+
+      // 动态生成 iOS PNG apple-touch-icon，确保 iPhone 主屏幕图标高清显示
+      (function generateAppleTouchIcon() {
+        const img = new Image();
+        img.onload = () => {
+          const canvas = document.createElement('canvas');
+          canvas.width = 180;
+          canvas.height = 180;
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, 180, 180);
+          document.getElementById('apple-icon').href = canvas.toDataURL('image/png');
+        };
+        img.src = './icon.svg';
+      })();
+
+      // 注册离线 Service Worker
+      if ('serviceWorker' in navigator) {
+        navigator.serviceWorker.register('./sw.js').catch(() => {});
+      }
+
+      buildQueue();
+      renderAll();
+    })();
+  </script>
+</body>
+</html>
